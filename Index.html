@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f1f5f9; }
+    .card-hover { transition: all 0.2s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08); }
+    select.pill-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+      background-repeat: no-repeat;
+      background-position: right 0.45rem center;
+      background-size: 0.75em;
+      padding-right: 1.5rem;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-12">
+
+  <!-- Barra Superior con Identidad Institucional -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div id="roleIconBox" class="bg-indigo-600 p-3 rounded-xl shadow">
+          <i class="fa-solid fa-user-check text-xl"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 id="headerTitle" class="font-bold text-lg leading-tight">Portal Académico CUN</h1>
+            <span id="roleBadge" class="bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs px-2.5 py-0.5 rounded-full font-semibold">
+              Identificando...
+            </span>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
+            <span class="text-slate-400"><i class="fa-regular fa-envelope mr-1"></i><span id="userEmailBadge" class="text-slate-200">...</span></span>
+            <span id="badgeEscuela" class="hidden bg-slate-800 border border-slate-700 text-sky-300 px-2 py-0.5 rounded font-medium">
+              <i class="fa-solid fa-building-columns mr-1"></i> <span></span>
+            </span>
+            <span id="badgeArea" class="hidden bg-slate-800 border border-slate-700 text-amber-300 px-2 py-0.5 rounded font-medium">
+              <i class="fa-solid fa-layer-group mr-1"></i> <span></span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="cargarDatos()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition" title="Sincronizar cambios">
+          <i id="syncIcon" class="fa-solid fa-rotate"></i> <span class="hidden sm:inline">Sincronizar</span>
+        </button>
+
+        <button id="btnTareaTodos" onclick="abrirModalTareaTodos()" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 rounded-lg text-sm flex items-center gap-2 shadow transition" title="Asignar una tarea masiva">
+          <i class="fa-solid fa-users-gear"></i> <span>Tarea a Todos</span>
+        </button>
+
+        <button id="btnNuevoDocente" onclick="abrirModalNuevoDocente()" class="hidden bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2 rounded-lg text-sm flex items-center gap-2 shadow transition">
+          <i class="fa-solid fa-user-plus"></i> Agregar Docente
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 mt-6">
+    <!-- Alerta sin sesión -->
+    <div id="alertaSinSesion" class="hidden bg-rose-50 border-l-4 border-rose-600 p-4 rounded-r-xl mb-6 shadow-sm">
+      <div class="flex items-start gap-3">
+        <i class="fa-solid fa-lock text-rose-600 mt-1"></i>
+        <div class="text-sm text-rose-950">
+          <p class="font-bold">Google no compartió tu correo institucional con la aplicación</p>
+          <p class="text-xs mt-1 text-rose-800">
+            Ve a Apps Script &gt; <b>Implementar &gt; Administrar implementaciones &gt; Editar</b> y cambia "Quién tiene acceso" a <b>Cualquier usuario de Corporación Unificada Nacional de Educación Superior (CUN)</b>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alerta sin asignación -->
+    <div id="alertaSinAsignacion" class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl mb-6 shadow-sm">
+      <div class="flex items-start gap-3">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-1"></i>
+        <div class="text-sm text-amber-900">
+          <p class="font-bold">Hola <span id="alertaCorreo" class="underline"></span>, no encontramos registros asociados a tu correo en la base principal.</p>
+          <p class="text-xs mt-1 text-amber-800">Verifica que tu correo esté en la <b>Columna AA</b> (si eres LITE) o en la <b>Columna AB</b> (si eres Coordinador).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div id="kpiSection" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 hidden">
+      <div onclick="filtrarPerfil('TODOS')" class="bg-white p-4 rounded-xl border border-slate-200 cursor-pointer hover:border-indigo-400 transition shadow-sm">
+        <div id="kpiLabel1" class="text-xs font-semibold text-slate-400 uppercase">Total</div>
+        <div id="kpiVal1" class="text-2xl font-bold text-slate-800 mt-1">0</div>
+      </div>
+      <div onclick="filtrarPerfil('Destacado')" class="bg-white p-4 rounded-xl border border-slate-200 cursor-pointer hover:border-emerald-400 transition shadow-sm">
+        <div id="kpiLabel2" class="text-xs font-semibold text-emerald-600 uppercase">Destacados</div>
+        <div id="kpiVal2" class="text-2xl font-bold text-emerald-700 mt-1">0</div>
+      </div>
+      <div onclick="filtrarPerfil('Seguimiento')" class="bg-white p-4 rounded-xl border border-slate-200 cursor-pointer hover:border-amber-400 transition shadow-sm">
+        <div id="kpiLabel3" class="text-xs font-semibold text-amber-600 uppercase">En Seguimiento</div>
+        <div id="kpiVal3" class="text-2xl font-bold text-amber-700 mt-1">0</div>
+      </div>
+      <div onclick="filtrarTareasPendientes()" class="bg-white p-4 rounded-xl border border-slate-200 cursor-pointer hover:border-rose-400 transition shadow-sm">
+        <div id="kpiLabel4" class="text-xs font-semibold text-rose-600 uppercase">Con Tareas Pendientes</div>
+        <div id="kpiVal4" class="text-2xl font-bold text-rose-700 mt-1">0</div>
+      </div>
+    </div>
+
+    <!-- Barra de Búsqueda y Filtros -->
+    <div id="filterBar" class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-3 hidden">
+      <div class="relative flex-1 min-w-[220px]">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400"></i>
+        <input type="text" id="buscador" oninput="renderizar()" placeholder="Buscar por nombre, cédula, área, tarea o función sustantiva..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <div id="toggleActivosBox" class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+          <button type="button" id="btnFiltroActivos" onclick="setModoActivos(true)" class="px-3 py-1 rounded-md text-xs font-bold bg-emerald-600 text-white shadow-sm transition">
+            <i class="fa-solid fa-circle-check mr-1"></i> Solo Activos
+          </button>
+          <button type="button" id="btnFiltroTodos" onclick="setModoActivos(false)" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Todos
+          </button>
+        </div>
+
+        <select id="filtroEstadoTarea" onchange="renderizar()" class="border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500">
+          <option value="TODOS">Estado tarea: Todos</option>
+          <option value="Si">🟢 Si</option>
+          <option value="No">🔴 No</option>
+          <option value="No aplica">⚪ No aplica</option>
+          <option value="Renuncio">🟣 Renuncio</option>
+          <option value="tarde">🟡 tarde</option>
+          <option value="Correciones">🟤 Correciones</option>
+        </select>
+
+        <span id="filtroActivoLabel" class="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg font-medium text-xs">Vista: Todos</span>
+        <button onclick="limpiarFiltros()" class="text-slate-400 hover:text-slate-600 px-2 py-1 text-xs underline">Limpiar</button>
+      </div>
+    </div>
+
+    <!-- Loader -->
+    <div id="loader" class="text-center py-16">
+      <i class="fa-solid fa-circle-notch fa-spin text-3xl text-indigo-600"></i>
+      <p class="text-slate-500 mt-2 text-sm">Identificando perfil institucional y cargando estructura...</p>
+    </div>
+
+    <!-- Grid Principal -->
+    <div id="gridPrincipal" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 hidden"></div>
+  </main>
+
+  <!-- Modal Edición / Tareas / Funciones Sustantivas -->
+  <div id="modalRegistro" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center shrink-0">
+        <div>
+          <h2 id="modalTitulo" class="font-bold text-lg">Editar Ficha</h2>
+          <p id="modalSubtitulo" class="text-xs text-slate-400"></p>
+        </div>
+        <button onclick="cerrarModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      
+      <form onsubmit="guardarFormulario(event)" class="p-6 space-y-4 overflow-y-auto">
+        <input type="hidden" id="regId">
+        <input type="hidden" id="regOrigen">
+        
+        <div id="rowCedulaEstado" class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cédula (CC)</label>
+            <input type="text" id="regCC" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Estado General</label>
+            <select id="regEstado" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <option value="Listo">Listo</option>
+              <option value="Activo">Activo</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="En Revisión">En Revisión</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre Completo *</label>
+          <input type="text" id="regNombre" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Correo Institucional</label>
+            <input type="email" id="regCorreo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Perfil / Clasificación</label>
+            <select id="regPerfil" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <option value="Destacado">🟢 Destacado</option>
+              <option value="Estandar">🔵 Estándar / Bien</option>
+              <option value="Seguimiento">🟠 En Seguimiento</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones / Notas</label>
+          <textarea id="regObs" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+
+        <!-- Gestor de Tareas -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold text-slate-700 uppercase">Asignar Tarea y Alerta</label>
+            <span class="text-[11px] text-indigo-600 font-medium"><i class="fa-regular fa-bell"></i> Avisa hoy y 1 día antes</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input type="text" id="nuevaTareaInput" placeholder="Ej: Revisar libro calificador..." class="sm:col-span-6 border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white" onkeypress="if(event.key==='Enter'){event.preventDefault(); agregarTareaModal();}">
+            <input type="date" id="nuevaTareaFecha" class="sm:col-span-3 border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white text-slate-700">
+            <select id="nuevaTareaEstado" class="sm:col-span-3 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white text-slate-800">
+              <option value="Si">Si</option>
+              <option value="No" selected>No</option>
+              <option value="No aplica">No aplica</option>
+              <option value="Renuncio">Renuncio</option>
+              <option value="tarde">tarde</option>
+              <option value="Correciones">Correciones</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input type="checkbox" id="checkEnviarAlerta" checked class="rounded text-indigo-600">
+              <span>Enviar correo de alerta al guardar</span>
+            </label>
+            <button type="button" onclick="agregarTareaModal()" class="bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-medium hover:bg-slate-700">
+              <i class="fa-solid fa-plus"></i> Añadir Tarea
+            </button>
+          </div>
+
+          <ul id="listaTareasModal" class="space-y-1.5 text-sm pt-2 border-t border-slate-200/80"></ul>
+        </div>
+
+        <!-- SECCIÓN APARTE: FUNCIONES SUSTANTIVAS (Solo para Docentes, suma a horas semanales) -->
+        <div id="seccionFuncionesSustantivas" class="bg-purple-50/70 p-3.5 rounded-xl border border-purple-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label class="block text-xs font-bold text-purple-950 uppercase">
+                <i class="fa-solid fa-briefcase-clock text-purple-600 mr-1"></i> Funciones Sustantivas
+              </label>
+              <p class="text-[11px] text-purple-700">Aparte de tareas • Se suma automáticamente a las horas semanales del docente.</p>
+            </div>
+            <span id="badgeTotalHorasFSModal" class="text-[11px] font-bold bg-purple-600 text-white px-2.5 py-0.5 rounded-full">
+              +0 h/sem
+            </span>
+          </div>
+
+          <!-- Selector rápido por defecto (visible únicamente para Emprendimiento: CUNBRE 28h) -->
+          <div id="boxPresetEmprendimiento" class="hidden bg-white p-2.5 rounded-lg border border-purple-200">
+            <label class="block text-[11px] font-bold text-purple-900 mb-1">
+              Opción por defecto (Área Emprendimiento):
+            </label>
+            <select id="selectPresetFS" onchange="alCambiarPresetFS()" class="w-full border border-purple-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 bg-purple-50/40 focus:outline-none focus:border-purple-600">
+              <option value="CUNBRE">⭐ CUNBRE (Por defecto Emprendimiento — 28 horas/semana)</option>
+              <option value="CUSTOM">✏️ Otra función sustantiva (Banco de preguntas, etc.)</option>
+            </select>
+          </div>
+
+          <!-- Formulario para añadir una Función Sustantiva -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div class="sm:col-span-5">
+              <label class="block text-[10px] font-semibold text-purple-900 mb-0.5">Nombre Función *</label>
+              <input type="text" id="nuevaFSNombre" oninput="verificarNombreFS()" placeholder="Ej: Banco de preguntas" class="w-full border border-purple-200 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:border-purple-500">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] font-semibold text-purple-900 mb-0.5">Horas/sem *</label>
+              <input type="number" id="nuevaFSHoras" step="0.5" min="0.5" max="60" placeholder="Ej: 2" class="w-full border border-purple-200 rounded-lg px-2 py-1.5 text-xs bg-white font-bold text-purple-900 focus:outline-none focus:border-purple-500">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] font-semibold text-purple-900 mb-0.5">Desde</label>
+              <input type="date" id="nuevaFSInicio" class="w-full border border-purple-200 rounded-lg px-1.5 py-1.5 text-[11px] bg-white text-slate-700">
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-[10px] font-semibold text-purple-900 mb-0.5">Hasta</label>
+              <div class="flex gap-1">
+                <input type="date" id="nuevaFSFin" class="w-full border border-purple-200 rounded-lg px-1.5 py-1.5 text-[11px] bg-white text-slate-700">
+                <button type="button" onclick="agregarFuncionSustantivaModal()" class="bg-purple-700 hover:bg-purple-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0" title="Añadir función sustantiva">
+                  <i class="fa-solid fa-plus"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-purple-900 cursor-pointer pt-1">
+            <input type="checkbox" id="checkEnviarAlertaFS" checked class="rounded text-purple-600">
+            <span>Enviar notificación por correo al docente y confirmación a mí (si hay cambios)</span>
+          </label>
+
+
+          <!-- Listado editable de Funciones Sustantivas asignadas -->
+          <ul id="listaFuncionesSustantivasModal" class="space-y-1.5 pt-2 border-t border-purple-200/80"></ul>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-slate-200">
+          <button type="button" id="btnEliminar" onclick="eliminarActual()" class="text-rose-600 hover:bg-rose-50 px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1">
+            <i class="fa-solid fa-trash"></i> Retirar de mi lista
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="cerrarModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+            <button type="submit" id="btnGuardar" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2 rounded-lg text-sm font-medium shadow">Guardar y Notificar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Asignación Masiva ("Agregar Tarea a Todos") con Checklist -->
+  <div id="modalTareaTodos" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center shrink-0">
+        <div>
+          <h2 class="font-bold text-lg flex items-center gap-2">
+            <i class="fa-solid fa-users-gear text-emerald-400"></i> Asignar Tarea a Todos
+          </h2>
+          <p id="subtituloTareaTodos" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="cerrarModalTareaTodos()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <form onsubmit="guardarTareaATodos(event)" class="p-6 space-y-4 overflow-y-auto">
+        <div id="boxAlcanceLite" class="hidden bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Grupo base de docentes</label>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:border-emerald-400">
+              <input type="radio" name="alcanceDocs" value="ACTIVOS" checked onchange="cargarChecklistTareaTodos(true)" class="text-emerald-600">
+              <span><b>Solo Activos</b> (<span id="lblCountActivos">0</span>)</span>
+            </label>
+            <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-400">
+              <input type="radio" name="alcanceDocs" value="TODOS" onchange="cargarChecklistTareaTodos(true)" class="text-indigo-600">
+              <span><b>Todos</b> (<span id="lblCountTodos">0</span>)</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="boxAlcanceCoord" class="hidden bg-amber-50 p-3 rounded-xl border border-amber-200 text-xs text-amber-900">
+          <i class="fa-solid fa-user-tie mr-1"></i> Selecciona los <b>LITEs</b> a cargo que recibirán esta tarea (<span id="lblCountLites">0</span> en total).
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-bold text-slate-700 uppercase">
+              Destinatarios (<span id="contadorChecklistTodos" class="text-emerald-700">0/0</span>)
+            </label>
+            <div class="flex items-center gap-2 text-[11px]">
+              <button type="button" onclick="seleccionarTodosChecklist(true)" class="text-emerald-700 hover:underline font-semibold">Marcar todos</button>
+              <span class="text-slate-300">|</span>
+              <button type="button" onclick="seleccionarTodosChecklist(false)" class="text-slate-500 hover:underline font-semibold">Desmarcar todos</button>
+            </div>
+          </div>
+
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-slate-400 text-[11px]"></i>
+            <input type="text" id="filtroChecklistTodos" oninput="renderizarChecklistTareaTodos()" placeholder="Filtrar persona para marcar o desmarcar..." class="w-full pl-7 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-emerald-500">
+          </div>
+
+          <div id="listaChecklistTodos" class="max-h-44 overflow-y-auto divide-y divide-slate-100 bg-white border border-slate-200 rounded-lg"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre de la Tarea *</label>
+          <input type="text" id="tareaTodosTexto" required placeholder="Ej: Actualizar planeación académica en plataforma..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha Límite *</label>
+            <input type="date" id="tareaTodosFecha" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Estado Inicial</label>
+            <select id="tareaTodosEstado" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-800">
+              <option value="No" selected>No</option>
+              <option value="Si">Si</option>
+              <option value="No aplica">No aplica</option>
+              <option value="Renuncio">Renuncio</option>
+              <option value="tarde">tarde</option>
+              <option value="Correciones">Correciones</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-200 space-y-1.5">
+          <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="checkAlertaTareaTodos" checked class="mt-0.5 rounded text-emerald-600">
+            <span>
+              <b>Notificar a los seleccionados y enviarme confirmación</b><br>
+              <span class="text-[11px] text-slate-500">Cada destinatario marcado recibirá su correo individual y el recordatorio 1 día antes; además recibirás confirmación en <b><span id="lblMiCorreoConfirm"></span></b>.</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-slate-200">
+          <span id="resumenEnvioMasivo" class="text-xs font-semibold text-emerald-700"></span>
+          <div class="flex gap-2">
+            <button type="button" onclick="cerrarModalTareaTodos()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+            <button type="submit" id="btnGuardarTareaTodos" class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow flex items-center gap-2">
+              <i class="fa-solid fa-paper-plane"></i> Asignar a Seleccionados
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Drawer para Coordinador -->
+  <div id="modalDocentesDeLite" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="drawerLiteNombre" class="font-bold text-lg">Docentes asignados al LITE</h2>
+            <span id="drawerLiteAreaBadge" class="bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <p id="drawerLiteInfo" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="cerrarModalDocentesLite()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <div class="bg-slate-50 px-6 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="relative flex-1 min-w-[200px]">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+          <input type="text" id="buscadorDrawerDocs" oninput="renderizarDocentesEnDrawer()" placeholder="Buscar docente por nombre, cédula, tarea o función sustantiva..." class="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500">
+        </div>
+        <div class="inline-flex rounded-lg bg-slate-200 p-0.5">
+          <button type="button" id="btnDrawerActivos" onclick="setModoActivosDrawer(true)" class="px-3 py-1 rounded-md text-xs font-bold bg-emerald-600 text-white shadow-sm">
+            Solo Activos (<span id="countDrawerActivos">0</span>)
+          </button>
+          <button type="button" id="btnDrawerTodos" onclick="setModoActivosDrawer(false)" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-700">
+            Todos (<span id="countDrawerTodos">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <div id="contenedorDocentesDrawer" class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-100/70"></div>
+    </div>
+  </div>
+
+  <!-- Modal de Carga Académica y Asignaturas del Docente -->
+  <div id="modalCargaAcademica" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-[60] p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="bg-slate-900 text-white px-6 py-4 flex justify-between items-center">
+        <div>
+          <h2 id="cargaModalNombre" class="font-bold text-lg">Carga Académica</h2>
+          <p id="cargaModalCorreo" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="cerrarModalCarga()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <div id="cargaModalBody" class="p-6 overflow-y-auto bg-slate-50"></div>
+    </div>
+  </div>
+
+  <script>
+    const ESTADOS_TAREA = ['Si', 'No', 'No aplica', 'Renuncio', 'tarde', 'Correciones'];
+
+    function escaparTexto(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    function normalizarTextoCliente(txt) {
+      return String(txt || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+    }
+
+    function getEstiloEstadoTarea(estado) {
+      switch (estado) {
+        case 'Si':          return 'bg-emerald-700 text-white border-emerald-800';
+        case 'No':          return 'bg-red-700 text-white border-red-800';
+        case 'No aplica':   return 'bg-slate-200 text-slate-700 border-slate-300';
+        case 'Renuncio':    return 'bg-purple-200 text-purple-900 border-purple-300';
+        case 'tarde':       return 'bg-amber-200 text-amber-900 border-amber-300';
+        case 'Correciones': return 'bg-amber-950 text-amber-100 border-amber-900';
+        default:            return 'bg-slate-100 text-slate-700 border-slate-300';
+      }
+    }
+
+    function generarOptionsHTML(seleccionado) {
+      return ESTADOS_TAREA.map(op => 
+        `<option value="${op}" ${op === seleccionado ? 'selected' : ''} class="bg-white text-slate-800 font-medium">${op}</option>`
+      ).join('');
+    }
+
+    function formatearFechaCorta(fechaISO) {
+      if (!fechaISO) return '';
+      const p = fechaISO.split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : fechaISO;
+    }
+
+    let appState = {
+      loggedUser: '',
+      role: 'SIN_ASIGNACION',
+      userName: '',
+      escuela: '',
+      area: '',
+      docentes: [],
+      lites: []
+    };
+
+    let mapaFuncionesSustantivas = { porId: {}, porCorreo: {}, porCC: {} };
+    let soloActivos = true;
+    let filtroPerfil = 'TODOS';
+    let tareasModalTemp = [];
+    let funcionesSustModalTemp = [];
+    let esEmprendimientoModalActual = false;
+    let liteSeleccionadoDrawer = null;
+    let soloActivosDrawer = true;
+
+    window.onload = () => cargarDatos();
+
+    function obtenerFuncionesDeDocenteCliente(d) {
+      if (!d) return [];
+      const vistas = new Set();
+      const lista = [];
+      const agregar = (arr) => {
+        (arr || []).forEach(fn => {
+          const k = fn.idFuncion || `${fn.nombre}_${fn.horas}_${fn.fechaInicio}_${fn.fechaFin}`;
+          if (!vistas.has(k)) {
+            vistas.add(k);
+            lista.push(fn);
+          }
+        });
+      };
+      if (d.id && mapaFuncionesSustantivas.porId[d.id]) agregar(mapaFuncionesSustantivas.porId[d.id]);
+      const cNorm = String(d.correo || '').trim().toLowerCase();
+      if (cNorm && mapaFuncionesSustantivas.porCorreo[cNorm]) agregar(mapaFuncionesSustantivas.porCorreo[cNorm]);
+      const ccNorm = String(d.cc || '').trim();
+      if (ccNorm && mapaFuncionesSustantivas.porCC[ccNorm]) agregar(mapaFuncionesSustantivas.porCC[ccNorm]);
+      return lista;
+    }
+
+    function sincronizarFuncionesEnEstado() {
+      (appState.docentes || []).forEach(d => {
+        d.funcionesSustantivas = obtenerFuncionesDeDocenteCliente(d);
+      });
+      (appState.lites || []).forEach(l => {
+        (l.docentes || []).forEach(d => {
+          d.funcionesSustantivas = obtenerFuncionesDeDocenteCliente(d);
+        });
+      });
+    }
+
+    function cargarDatos() {
+      document.getElementById('syncIcon').classList.add('fa-spin');
+      google.script.run
+        .withSuccessHandler(res => {
+          appState = res;
+          google.script.run
+            .withSuccessHandler(mapaFS => {
+              mapaFuncionesSustantivas = mapaFS || { porId: {}, porCorreo: {}, porCC: {} };
+              sincronizarFuncionesEnEstado();
+              finalizarCargaVista();
+            })
+            .withFailureHandler(() => {
+              finalizarCargaVista();
+            })
+            .obtenerMapaFuncionesSustantivas();
+        })
+        .withFailureHandler(err => {
+          alert('Error conectando con la base de datos: ' + err.message);
+          document.getElementById('syncIcon').classList.remove('fa-spin');
+        })
+        .getAppData();
+    }
+
+    function finalizarCargaVista() {
+      configurarEncabezadoPorRol();
+      document.getElementById('loader').classList.add('hidden');
+      document.getElementById('syncIcon').classList.remove('fa-spin');
+      actualizarKPIs();
+      renderizar();
+    }
+
+    function configurarEncabezadoPorRol() {
+      const alertaSesion = document.getElementById('alertaSinSesion');
+      const alertaAsignacion = document.getElementById('alertaSinAsignacion');
+      const kpiSec = document.getElementById('kpiSection');
+      const filterBar = document.getElementById('filterBar');
+      const grid = document.getElementById('gridPrincipal');
+      const btnTareaTodos = document.getElementById('btnTareaTodos');
+
+      if (!appState.loggedUser) {
+        alertaSesion.classList.remove('hidden');
+        alertaAsignacion.classList.add('hidden');
+        kpiSec.classList.add('hidden');
+        filterBar.classList.add('hidden');
+        grid.classList.add('hidden');
+        btnTareaTodos.classList.add('hidden');
+        return;
+      }
+
+      alertaSesion.classList.add('hidden');
+      document.getElementById('userEmailBadge').textContent = appState.loggedUser;
+      document.getElementById('headerTitle').textContent = appState.userName;
+
+      const badgeEsc = document.getElementById('badgeEscuela');
+      if (appState.escuela) {
+        badgeEsc.querySelector('span').textContent = `Escuela: ${appState.escuela}`;
+        badgeEsc.classList.remove('hidden');
+      } else {
+        badgeEsc.classList.add('hidden');
+      }
+
+      const badgeArea = document.getElementById('badgeArea');
+      if (appState.role === 'LITE' && appState.area) {
+        badgeArea.querySelector('span').textContent = `Área: ${appState.area}`;
+        badgeArea.classList.remove('hidden');
+      } else {
+        badgeArea.classList.add('hidden');
+      }
+
+      if (appState.role === 'SIN_ASIGNACION') {
+        document.getElementById('roleBadge').textContent = 'Sin asignación';
+        document.getElementById('alertaCorreo').textContent = appState.loggedUser;
+        alertaAsignacion.classList.remove('hidden');
+        kpiSec.classList.add('hidden');
+        filterBar.classList.add('hidden');
+        grid.classList.add('hidden');
+        btnTareaTodos.classList.add('hidden');
+        return;
+      }
+
+      alertaAsignacion.classList.add('hidden');
+      kpiSec.classList.remove('hidden');
+      filterBar.classList.remove('hidden');
+      grid.classList.remove('hidden');
+      btnTareaTodos.classList.remove('hidden');
+
+      if (appState.role === 'COORDINADOR') {
+        document.getElementById('roleBadge').textContent = 'Coordinación Académica';
+        document.getElementById('roleIconBox').className = 'bg-amber-600 p-3 rounded-xl shadow';
+        document.getElementById('btnNuevoDocente').classList.add('hidden');
+        document.getElementById('toggleActivosBox').classList.add('hidden');
+        document.getElementById('kpiLabel1').textContent = 'LITEs a Cargo';
+        btnTareaTodos.querySelector('span').textContent = 'Tarea a Todos los LITEs';
+      } else {
+        document.getElementById('roleBadge').textContent = 'Rol: LITE';
+        document.getElementById('roleIconBox').className = 'bg-indigo-600 p-3 rounded-xl shadow';
+        document.getElementById('btnNuevoDocente').classList.remove('hidden');
+        document.getElementById('toggleActivosBox').classList.remove('hidden');
+        document.getElementById('kpiLabel1').textContent = soloActivos ? 'Docentes Activos' : 'Total Docentes';
+        btnTareaTodos.querySelector('span').textContent = 'Tarea a Todos';
+      }
+    }
+
+    function setModoActivos(activarSoloActivos) {
+      soloActivos = activarSoloActivos;
+      const btnAct = document.getElementById('btnFiltroActivos');
+      const btnTod = document.getElementById('btnFiltroTodos');
+
+      if (soloActivos) {
+        btnAct.className = 'px-3 py-1 rounded-md text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+        btnTod.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('kpiLabel1').textContent = 'Docentes Activos';
+      } else {
+        btnTod.className = 'px-3 py-1 rounded-md text-xs font-bold bg-slate-800 text-white shadow-sm transition';
+        btnAct.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('kpiLabel1').textContent = 'Total Docentes';
+      }
+      actualizarKPIs();
+      renderizar();
+    }
+
+    function getListaBaseActual() {
+      if (appState.role === 'COORDINADOR') return appState.lites || [];
+      const docs = appState.docentes || [];
+      return soloActivos ? docs.filter(d => d.activo) : docs;
+    }
+
+    function actualizarKPIs() {
+      const lista = getListaBaseActual();
+      document.getElementById('kpiVal1').textContent = lista.length;
+      document.getElementById('kpiVal2').textContent = lista.filter(x => x.perfil === 'Destacado').length;
+      document.getElementById('kpiVal3').textContent = lista.filter(x => x.perfil === 'Seguimiento').length;
+      const conPendientes = lista.filter(x => 
+        (x.tareas || []).some(t => ['No', 'tarde', 'Correciones'].includes(t.estado))
+      ).length;
+      document.getElementById('kpiVal4').textContent = conPendientes;
+    }
+
+    function filtrarPerfil(perfil) {
+      filtroPerfil = perfil;
+      document.getElementById('filtroActivoLabel').textContent = 'Vista: ' + perfil;
+      renderizar();
+    }
+
+    function filtrarTareasPendientes() {
+      filtroPerfil = 'PENDIENTES';
+      document.getElementById('filtroActivoLabel').textContent = 'Con tareas pendientes';
+      renderizar();
+    }
+
+    function limpiarFiltros() {
+      filtroPerfil = 'TODOS';
+      document.getElementById('filtroEstadoTarea').value = 'TODOS';
+      document.getElementById('buscador').value = '';
+      document.getElementById('filtroActivoLabel').textContent = 'Vista: Todos';
+      renderizar();
+    }
+
+    function renderizar() {
+      const q = document.getElementById('buscador').value.toLowerCase();
+      const filtroEstado = document.getElementById('filtroEstadoTarea').value;
+      const grid = document.getElementById('gridPrincipal');
+      grid.innerHTML = '';
+
+      const baseLista = getListaBaseActual();
+
+      const filtrados = baseLista.filter(item => {
+        if (filtroPerfil === 'PENDIENTES') {
+          if (!(item.tareas || []).some(t => ['No', 'tarde', 'Correciones'].includes(t.estado))) return false;
+        } else if (filtroPerfil !== 'TODOS' && item.perfil !== filtroPerfil) {
+          return false;
+        }
+
+        if (filtroEstado !== 'TODOS') {
+          if (!(item.tareas || []).some(t => t.estado === filtroEstado)) return false;
+        }
+
+        const textoTareas = (item.tareas || []).map(t => `${t.texto} ${t.estado} ${t.fecha || ''}`).join(' ');
+        const textoFS = (item.funcionesSustantivas || []).map(f => `${f.nombre} ${f.horas}`).join(' ');
+        const match = `${item.nombre} ${item.cc || ''} ${item.correo || ''} ${item.area || ''} ${item.obs || ''} ${textoTareas} ${textoFS}`.toLowerCase();
+        return match.includes(q);
+      });
+
+      if (appState.role === 'COORDINADOR') {
+        renderizarTarjetasLiteParaCoordinador(filtrados, grid);
+      } else {
+        renderizarTarjetasDocentesParaLite(filtrados, grid);
+      }
+    }
+
+    function renderizarTarjetasDocentesParaLite(docentes, grid) {
+      docentes.forEach(d => {
+        const badgeColor = d.perfil === 'Destacado' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' :
+                           d.perfil === 'Seguimiento' ? 'bg-amber-100 text-amber-800 border-amber-200' :
+                           'bg-sky-100 text-sky-800 border-sky-200';
+        
+        const activoBadge = d.activo 
+          ? '<span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold">Activo</span>'
+          : `<span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full font-semibold">${d.estadoColAE || 'Inactivo'}</span>`;
+
+        const tareas = d.tareas || [];
+        const cumplidas = tareas.filter(t => ['Si', 'No aplica'].includes(t.estado)).length;
+        const pct = tareas.length ? Math.round((cumplidas / tareas.length) * 100) : 100;
+
+        const funcionesSust = d.funcionesSustantivas || [];
+        const totalHorasFS = Math.round(funcionesSust.reduce((acc, f) => acc + (Number(f.horas) || 0), 0) * 100) / 100;
+
+        const fsHTML = funcionesSust.length > 0 ? `
+          <div class="mt-3 bg-purple-50/80 p-2.5 rounded-lg border border-purple-200">
+            <div class="flex items-center justify-between text-[10px] font-bold text-purple-900 uppercase mb-1">
+              <span><i class="fa-solid fa-briefcase-clock mr-1"></i> Funciones Sustantivas</span>
+              <span class="bg-purple-600 text-white px-1.5 py-0.5 rounded">+${totalHorasFS} h/sem</span>
+            </div>
+            <div class="space-y-1">
+              ${funcionesSust.map(f => `
+                <div class="flex items-center justify-between gap-2 text-[11px] bg-white/80 px-2 py-1 rounded border border-purple-100">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-purple-950 truncate">${f.nombre}</div>
+                    ${(f.fechaInicio || f.fechaFin) ? `<div class="text-[9px] text-purple-600">${formatearFechaCorta(f.fechaInicio) || '...'} → ${formatearFechaCorta(f.fechaFin) || '...'}</div>` : ''}
+                  </div>
+                  <span class="font-bold text-purple-800 shrink-0">+${f.horas}h</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        const tareasHTML = tareas.map((t, idx) => `
+          <div class="flex items-center justify-between gap-2 text-xs py-1.5 hover:bg-slate-50 rounded px-1">
+            <div class="flex-1 min-w-0">
+              <div class="text-slate-700 font-medium truncate" title="${t.texto}">${t.texto}</div>
+              ${t.fecha ? `<div class="text-[10px] text-slate-400 flex items-center gap-1"><i class="fa-regular fa-calendar"></i> ${formatearFechaCorta(t.fecha)} ${t.notificadoAsignacion ? '<i class="fa-solid fa-bell text-indigo-400" title="Alerta enviada"></i>' : ''}</div>` : ''}
+            </div>
+            <select onchange="cambiarEstadoTareaRapido('${d.id}', ${idx}, this.value, false)" 
+              class="pill-select text-[11px] font-bold px-2.5 py-0.5 rounded-full border cursor-pointer focus:outline-none transition ${getEstiloEstadoTarea(t.estado)}">
+              ${generarOptionsHTML(t.estado)}
+            </select>
+          </div>
+        `).join('');
+
+        const nombreEsc = escaparTexto(d.nombre);
+        const correoEsc = escaparTexto(d.correo);
+        const ccEsc = escaparTexto(d.cc);
+
+        const card = document.createElement('div');
+        card.className = `bg-white rounded-xl border ${d.activo ? 'border-slate-200' : 'border-slate-300 opacity-80'} p-5 flex flex-col justify-between card-hover shadow-sm`;
+        card.innerHTML = `
+          <div>
+            <div class="flex justify-between items-start gap-2 mb-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColor}">${d.perfil}</span>
+                ${activoBadge}
+              </div>
+              <button onclick="abrirModalEditarDocente('${d.id}', false)" class="text-slate-400 hover:text-indigo-600 p-1" title="Editar ficha, tareas o funciones sustantivas">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+            </div>
+
+            <h3 onclick="abrirModalCarga('${nombreEsc}', '${correoEsc}', '${ccEsc}')" class="font-bold text-slate-800 text-sm leading-snug cursor-pointer hover:text-indigo-600 transition" title="Ver carga académica y asignaturas">
+              ${d.nombre} <i class="fa-solid fa-book-open text-[11px] text-indigo-400 ml-1"></i>
+            </h3>
+            <div class="text-xs text-slate-500 mt-1 space-y-0.5">
+              ${d.cc ? `<div><i class="fa-regular fa-id-card w-4"></i> CC: <span class="font-mono text-slate-700">${d.cc}</span></div>` : ''}
+              ${d.correo ? `<div class="truncate"><i class="fa-regular fa-envelope w-4"></i> <a href="mailto:${d.correo}" class="text-indigo-600 hover:underline">${d.correo}</a></div>` : ''}
+            </div>
+
+            <div class="mt-3 bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-xs text-slate-600 italic">
+              "${d.obs || 'Sin observaciones registradas'}"
+            </div>
+
+            ${fsHTML}
+
+            <div class="mt-4">
+              <div class="flex justify-between items-center text-[11px] font-semibold text-slate-500 mb-1">
+                <span>TAREAS (${cumplidas}/${tareas.length} al día)</span>
+                <span>${pct}%</span>
+              </div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-2">
+                <div class="bg-indigo-600 h-full transition-all" style="width: ${pct}%"></div>
+              </div>
+              <div class="max-h-40 overflow-y-auto divide-y divide-slate-100">
+                ${tareasHTML || '<p class="text-[11px] text-slate-400 italic">Sin tareas asignadas</p>'}
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-2 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2 text-[10px] text-slate-400">
+            <span class="truncate max-w-[115px]" title="${d.ultimaMod}"><i class="fa-solid fa-clock-rotate-left"></i> ${d.ultimaMod}</span>
+            <div class="flex items-center gap-2.5">
+              <button onclick="abrirModalCarga('${nombreEsc}', '${correoEsc}', '${ccEsc}')" class="text-sky-600 font-semibold hover:underline">
+                <i class="fa-solid fa-book-open mr-0.5"></i> Carga
+              </button>
+              <button onclick="abrirModalEditarDocente('${d.id}', true)" class="text-purple-700 font-semibold hover:underline" title="Agregar o editar función sustantiva">
+                + Func. Sust.
+              </button>
+              <button onclick="abrirModalEditarDocente('${d.id}', false)" class="text-indigo-600 font-semibold hover:underline">+ Tarea / Editar</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderizarTarjetasLiteParaCoordinador(lites, grid) {
+      lites.forEach(l => {
+        const badgeColor = l.perfil === 'Destacado' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' :
+                           l.perfil === 'Seguimiento' ? 'bg-amber-100 text-amber-800 border-amber-200' :
+                           'bg-sky-100 text-sky-800 border-sky-200';
+
+        const docsActivosCount = (l.docentes || []).filter(d => d.activo).length;
+        const docsTotalCount = (l.docentes || []).length;
+        const tareas = l.tareas || [];
+
+        const tareasHTML = tareas.map((t, idx) => `
+          <div class="flex items-center justify-between gap-2 text-xs py-1.5 hover:bg-slate-50 rounded px-1">
+            <div class="flex-1 min-w-0">
+              <div class="text-slate-700 font-medium truncate" title="${t.texto}">${t.texto}</div>
+              ${t.fecha ? `<div class="text-[10px] text-slate-400"><i class="fa-regular fa-calendar"></i> ${formatearFechaCorta(t.fecha)}</div>` : ''}
+            </div>
+            <select onchange="cambiarEstadoTareaRapido('${l.liteCorreo}', ${idx}, this.value, true)" 
+              class="pill-select text-[11px] font-bold px-2.5 py-0.5 rounded-full border cursor-pointer focus:outline-none transition ${getEstiloEstadoTarea(t.estado)}">
+              ${generarOptionsHTML(t.estado)}
+            </select>
+          </div>
+        `).join('');
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between card-hover shadow-sm';
+        card.innerHTML = `
+          <div>
+            <div class="flex justify-between items-start gap-2 mb-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColor}">${l.perfil}</span>
+                <span class="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full font-bold">LITE</span>
+              </div>
+              <button onclick="abrirModalEditarLite('${l.liteCorreo}')" class="text-slate-400 hover:text-indigo-600 p-1" title="Asignar tarea o editar LITE">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+            </div>
+
+            <h3 class="font-bold text-slate-800 text-base leading-snug">${l.nombre}</h3>
+            <div class="text-xs text-slate-500 mt-1 space-y-1">
+              <div class="truncate"><i class="fa-regular fa-envelope w-4"></i> <a href="mailto:${l.correo}" class="text-indigo-600 hover:underline">${l.correo}</a></div>
+              ${l.area ? `<div><i class="fa-solid fa-layer-group w-4 text-amber-600"></i> Área: <span class="font-semibold text-slate-700">${l.area}</span></div>` : ''}
+              ${l.escuela ? `<div><i class="fa-solid fa-building-columns w-4 text-sky-600"></i> Escuela: <span class="font-semibold text-slate-700">${l.escuela}</span></div>` : ''}
+            </div>
+
+            <div class="mt-3 bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-xs text-slate-600 italic">
+              "${l.obs || 'Sin observaciones de coordinación'}"
+            </div>
+
+            <div class="mt-4">
+              <div class="flex justify-between items-center text-[11px] font-semibold text-slate-500 mb-1">
+                <span>TAREAS DEL LITE (${tareas.length})</span>
+                <button onclick="abrirModalEditarLite('${l.liteCorreo}')" class="text-indigo-600 hover:underline">+ Asignar tarea</button>
+              </div>
+              <div class="max-h-32 overflow-y-auto divide-y divide-slate-100 border-t border-slate-100 pt-1">
+                ${tareasHTML || '<p class="text-[11px] text-slate-400 italic py-1">Sin tareas asignadas aún</p>'}
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-200">
+            <button onclick="abrirDrawerDocentesDeLite('${l.liteCorreo}')" class="w-full bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold py-2.5 px-3 rounded-lg flex items-center justify-between transition shadow-sm">
+              <span><i class="fa-solid fa-users mr-1.5"></i> Mis docentes asignados</span>
+              <span class="bg-white/20 px-2 py-0.5 rounded-full text-[11px]">${docsActivosCount} activos / ${docsTotalCount} total</span>
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function abrirDrawerDocentesDeLite(liteCorreo) {
+      liteSeleccionadoDrawer = (appState.lites || []).find(l => l.liteCorreo === liteCorreo);
+      if (!liteSeleccionadoDrawer) return;
+
+      soloActivosDrawer = true;
+      document.getElementById('buscadorDrawerDocs').value = '';
+      document.getElementById('drawerLiteNombre').textContent = `Docentes a cargo de ${liteSeleccionadoDrawer.nombre}`;
+      document.getElementById('drawerLiteAreaBadge').textContent = liteSeleccionadoDrawer.area ? `Área: ${liteSeleccionadoDrawer.area}` : 'LITE';
+      document.getElementById('drawerLiteInfo').textContent = `${liteSeleccionadoDrawer.correo} • Escuela: ${liteSeleccionadoDrawer.escuela || 'N/A'}`;
+
+      const todos = liteSeleccionadoDrawer.docentes || [];
+      const activos = todos.filter(d => d.activo);
+      document.getElementById('countDrawerActivos').textContent = activos.length;
+      document.getElementById('countDrawerTodos').textContent = todos.length;
+
+      actualizarBotonesDrawer();
+      renderizarDocentesEnDrawer();
+
+      document.getElementById('modalDocentesDeLite').classList.remove('hidden');
+      document.getElementById('modalDocentesDeLite').classList.add('flex');
+    }
+
+    function cerrarModalDocentesLite() {
+      document.getElementById('modalDocentesDeLite').classList.add('hidden');
+      document.getElementById('modalDocentesDeLite').classList.remove('flex');
+    }
+
+    function setModoActivosDrawer(soloAct) {
+      soloActivosDrawer = soloAct;
+      actualizarBotonesDrawer();
+      renderizarDocentesEnDrawer();
+    }
+
+    function actualizarBotonesDrawer() {
+      const btnA = document.getElementById('btnDrawerActivos');
+      const btnT = document.getElementById('btnDrawerTodos');
+      if (soloActivosDrawer) {
+        btnA.className = 'px-3 py-1 rounded-md text-xs font-bold bg-emerald-600 text-white shadow-sm';
+        btnT.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-700';
+      } else {
+        btnT.className = 'px-3 py-1 rounded-md text-xs font-bold bg-slate-800 text-white shadow-sm';
+        btnA.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-700';
+      }
+    }
+
+    function renderizarDocentesEnDrawer() {
+      if (!liteSeleccionadoDrawer) return;
+      const q = document.getElementById('buscadorDrawerDocs').value.toLowerCase();
+      const cont = document.getElementById('contenedorDocentesDrawer');
+      
+      let lista = liteSeleccionadoDrawer.docentes || [];
+      if (soloActivosDrawer) lista = lista.filter(d => d.activo);
+      if (q) {
+        lista = lista.filter(d => {
+          const fsTxt = (d.funcionesSustantivas || []).map(f => f.nombre).join(' ');
+          return `${d.nombre} ${d.cc} ${d.correo} ${d.obs} ${fsTxt}`.toLowerCase().includes(q);
+        });
+      }
+
+      if (lista.length === 0) {
+        cont.innerHTML = '<div class="col-span-2 text-center py-8 text-sm text-slate-500">No hay docentes que coincidan con este filtro.</div>';
+        return;
+      }
+
+      cont.innerHTML = lista.map(d => {
+        const tareasHTML = (d.tareas || []).map(t => `
+          <div class="flex items-center justify-between text-xs py-1">
+            <span class="text-slate-700 truncate pr-2">${t.texto}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${getEstiloEstadoTarea(t.estado)}">${t.estado}</span>
+          </div>
+        `).join('');
+
+        const fsList = d.funcionesSustantivas || [];
+        const fsBadgesHTML = fsList.length > 0 ? `
+          <div class="flex flex-wrap gap-1 mb-2">
+            ${fsList.map(f => `<span class="text-[10px] bg-purple-100 text-purple-900 border border-purple-200 px-2 py-0.5 rounded-full font-semibold">${f.nombre} (+${f.horas}h)</span>`).join('')}
+          </div>
+        ` : '';
+
+        const nombreEsc = escaparTexto(d.nombre);
+        const correoEsc = escaparTexto(d.correo);
+        const ccEsc = escaparTexto(d.cc);
+
+        return `
+          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex justify-between items-start gap-2 mb-1">
+              <h4 onclick="abrirModalCarga('${nombreEsc}', '${correoEsc}', '${ccEsc}')" class="font-bold text-xs text-slate-800 cursor-pointer hover:text-indigo-600 transition" title="Ver carga académica">
+                ${d.nombre} <i class="fa-solid fa-book-open text-[10px] text-indigo-400 ml-1"></i>
+              </h4>
+              <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold ${d.activo ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-600'}">
+                ${d.activo ? 'Activo' : (d.estadoColAE || 'Inactivo')}
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 mb-2">
+              <span class="truncate">${d.cc ? `CC: ${d.cc} • ` : ''}${d.correo || 'Sin correo'}</span>
+              <button onclick="abrirModalCarga('${nombreEsc}', '${correoEsc}', '${ccEsc}')" class="text-sky-600 font-semibold hover:underline shrink-0 ml-2">Ver Carga</button>
+            </div>
+            ${fsBadgesHTML}
+            <div class="border-t border-slate-100 pt-2">
+              ${tareasHTML || '<span class="text-[11px] text-slate-400 italic">Sin tareas registradas</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cambiarEstadoTareaRapido(idOEmail, tareaIdx, nuevoEstado, esLiteCard) {
+      let registro;
+      if (esLiteCard) {
+        registro = (appState.lites || []).find(l => l.liteCorreo === idOEmail);
+        if (!registro) return;
+        registro.tareas[tareaIdx].estado = nuevoEstado;
+        registro.origen = 'LITE_CARD';
+      } else {
+        registro = (appState.docentes || []).find(d => d.id === idOEmail);
+        if (!registro) return;
+        registro.tareas[tareaIdx].estado = nuevoEstado;
+      }
+
+      actualizarKPIs();
+      renderizar();
+
+      google.script.run
+        .withSuccessHandler(res => {
+          appState = res;
+          sincronizarFuncionesEnEstado();
+          actualizarKPIs();
+          renderizar();
+        })
+        .saveRegistro(registro, appState.loggedUser, appState.userName);
+    }
+
+    /**
+     * LÓGICA DE FUNCIONES SUSTANTIVAS EN EL MODAL
+     */
+    function esContextoEmprendimiento(docente) {
+      const candidatos = [
+        appState.area,
+        appState.escuela,
+        docente && docente.area,
+        docente && docente.dependencia
+      ];
+      return candidatos.some(txt => normalizarTextoCliente(txt).includes('emprendimiento'));
+    }
+
+    function configurarPanelFuncionesSustantivas(mostrar, docente) {
+      const sec = document.getElementById('seccionFuncionesSustantivas');
+      if (!mostrar) {
+        sec.classList.add('hidden');
+        return;
+      }
+      sec.classList.remove('hidden');
+
+      esEmprendimientoModalActual = esContextoEmprendimiento(docente);
+      const boxPreset = document.getElementById('boxPresetEmprendimiento');
+      const selectPreset = document.getElementById('selectPresetFS');
+
+      document.getElementById('nuevaFSInicio').value = '';
+      document.getElementById('nuevaFSFin').value = '';
+
+      if (esEmprendimientoModalActual) {
+        boxPreset.classList.remove('hidden');
+        selectPreset.value = 'CUNBRE';
+        alCambiarPresetFS();
+      } else {
+        boxPreset.classList.add('hidden');
+        document.getElementById('nuevaFSNombre').value = '';
+        document.getElementById('nuevaFSHoras').value = '';
+      }
+
+      renderFuncionesSustantivasModal();
+    }
+
+    function alCambiarPresetFS() {
+      const val = document.getElementById('selectPresetFS').value;
+      const inpNombre = document.getElementById('nuevaFSNombre');
+      const inpHoras = document.getElementById('nuevaFSHoras');
+
+      if (val === 'CUNBRE') {
+        inpNombre.value = 'CUNBRE';
+        inpHoras.value = 28;
+      } else {
+        inpNombre.value = '';
+        inpHoras.value = '';
+        inpNombre.focus();
+      }
+    }
+
+    function verificarNombreFS() {
+      if (!esEmprendimientoModalActual) return;
+      const nom = normalizarTextoCliente(document.getElementById('nuevaFSNombre').value);
+      if (nom === 'cunbre') {
+        document.getElementById('nuevaFSHoras').value = 28;
+        document.getElementById('selectPresetFS').value = 'CUNBRE';
+      } else {
+        document.getElementById('selectPresetFS').value = 'CUSTOM';
+      }
+    }
+
+    function agregarFuncionSustantivaModal() {
+      const inpNombre = document.getElementById('nuevaFSNombre');
+      const inpHoras = document.getElementById('nuevaFSHoras');
+      const inpInicio = document.getElementById('nuevaFSInicio');
+      const inpFin = document.getElementById('nuevaFSFin');
+
+      const nombre = inpNombre.value.trim();
+      let horas = parseFloat(String(inpHoras.value || '').replace(',', '.')) || 0;
+
+      if (esEmprendimientoModalActual && normalizarTextoCliente(nombre) === 'cunbre' && horas <= 0) {
+        horas = 28;
+      }
+
+      if (!nombre) {
+        alert('Escribe el nombre de la función sustantiva (ej. Banco de preguntas o CUNBRE).');
+        inpNombre.focus();
+        return;
+      }
+      if (horas <= 0) {
+        alert('Indica cuántas horas semanales suma esta función sustantiva.');
+        inpHoras.focus();
+        return;
+      }
+      if (inpInicio.value && inpFin.value && inpFin.value < inpInicio.value) {
+        alert('La fecha "Hasta" no puede ser anterior a la fecha "Desde".');
+        inpFin.focus();
+        return;
+      }
+
+      funcionesSustModalTemp.push({
+        idFuncion: '',
+        nombre: nombre,
+        horas: horas,
+        fechaInicio: inpInicio.value || '',
+        fechaFin: inpFin.value || ''
+      });
+
+      inpInicio.value = '';
+      inpFin.value = '';
+      if (esEmprendimientoModalActual) {
+        document.getElementById('selectPresetFS').value = 'CUSTOM';
+      }
+      inpNombre.value = '';
+      inpHoras.value = '';
+
+      renderFuncionesSustantivasModal();
+    }
+
+    function eliminarFuncionSustantivaModal(idx) {
+      funcionesSustModalTemp.splice(idx, 1);
+      renderFuncionesSustantivasModal();
+    }
+
+    function actualizarBadgeTotalFS() {
+      const total = Math.round(funcionesSustModalTemp.reduce((acc, f) => acc + (parseFloat(f.horas) || 0), 0) * 100) / 100;
+      document.getElementById('badgeTotalHorasFSModal').textContent = `+${total} h/sem`;
+    }
+
+    function renderFuncionesSustantivasModal() {
+      const ul = document.getElementById('listaFuncionesSustantivasModal');
+      actualizarBadgeTotalFS();
+
+      if (funcionesSustModalTemp.length === 0) {
+        ul.innerHTML = '<li class="text-[11px] text-purple-600/80 italic py-1">No tiene funciones sustantivas asignadas.</li>';
+        return;
+      }
+
+      ul.innerHTML = funcionesSustModalTemp.map((f, idx) => `
+        <li class="bg-white p-2.5 rounded-lg border border-purple-200 space-y-1.5">
+          <div class="flex items-center gap-2">
+            <input type="text" value="${escaparTexto(f.nombre)}" onchange="funcionesSustModalTemp[${idx}].nombre = this.value.trim();" class="flex-1 text-xs font-bold text-purple-950 border border-slate-200 rounded px-2 py-1 focus:outline-none focus:border-purple-500" title="Editar nombre">
+            <div class="flex items-center gap-1 shrink-0">
+              <input type="number" step="0.5" min="0.5" max="60" value="${f.horas}" onchange="funcionesSustModalTemp[${idx}].horas = parseFloat(this.value) || 0; actualizarBadgeTotalFS();" class="w-16 text-xs font-extrabold text-purple-800 border border-slate-200 rounded px-1.5 py-1 text-right focus:outline-none focus:border-purple-500" title="Editar horas semanales">
+              <span class="text-[11px] font-semibold text-slate-500">h/sem</span>
+            </div>
+            <button type="button" onclick="eliminarFuncionSustantivaModal(${idx})" class="text-slate-400 hover:text-rose-600 px-1" title="Quitar función sustantiva">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+            <span>Desde:</span>
+            <input type="date" value="${f.fechaInicio || ''}" onchange="funcionesSustModalTemp[${idx}].fechaInicio = this.value;" class="border border-slate-200 rounded px-1.5 py-0.5 text-[11px] text-slate-700">
+            <span>Hasta:</span>
+            <input type="date" value="${f.fechaFin || ''}" onchange="funcionesSustModalTemp[${idx}].fechaFin = this.value;" class="border border-slate-200 rounded px-1.5 py-0.5 text-[11px] text-slate-700">
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function abrirModalNuevoDocente() {
+      document.getElementById('modalTitulo').textContent = 'Agregar Docente a mi Equipo';
+      document.getElementById('modalSubtitulo').textContent = `LITE responsable: ${appState.userName}`;
+      document.getElementById('rowCedulaEstado').classList.remove('hidden');
+      document.getElementById('regId').value = '';
+      document.getElementById('regOrigen').value = 'MANUAL';
+      document.getElementById('regCC').value = '';
+      document.getElementById('regNombre').value = '';
+      document.getElementById('regNombre').readOnly = false;
+      document.getElementById('regNombre').classList.remove('bg-slate-100');
+      document.getElementById('regCorreo').value = '';
+      document.getElementById('regCorreo').readOnly = false;
+      document.getElementById('regEstado').value = 'Listo';
+      document.getElementById('regPerfil').value = 'Estandar';
+      document.getElementById('regObs').value = '';
+      document.getElementById('btnEliminar').classList.add('hidden');
+      tareasModalTemp = [{ texto: 'Libro Calificador', estado: 'No', fecha: '' }];
+      funcionesSustModalTemp = [];
+      renderTareasModal();
+      configurarPanelFuncionesSustantivas(true, null);
+      document.getElementById('modalRegistro').classList.remove('hidden');
+      document.getElementById('modalRegistro').classList.add('flex');
+    }
+
+    function abrirModalEditarDocente(id, enfocarFuncionSustantiva) {
+      const d = (appState.docentes || []).find(x => x.id === id);
+      if (!d) return;
+      document.getElementById('modalTitulo').textContent = 'Editar Ficha Facilitador';
+      document.getElementById('modalSubtitulo').textContent = `LITE responsable: ${appState.userName}`;
+      document.getElementById('rowCedulaEstado').classList.remove('hidden');
+      document.getElementById('regId').value = d.id;
+      document.getElementById('regOrigen').value = d.origen;
+      document.getElementById('regCC').value = d.cc;
+      document.getElementById('regNombre').value = d.nombre;
+      document.getElementById('regNombre').readOnly = (d.origen === 'BASE');
+      if (d.origen === 'BASE') document.getElementById('regNombre').classList.add('bg-slate-100');
+      else document.getElementById('regNombre').classList.remove('bg-slate-100');
+      document.getElementById('regCorreo').value = d.correo;
+      document.getElementById('regCorreo').readOnly = false;
+      document.getElementById('regEstado').value = d.estado;
+      document.getElementById('regPerfil').value = d.perfil;
+      document.getElementById('regObs').value = d.obs;
+      document.getElementById('btnEliminar').classList.remove('hidden');
+
+      tareasModalTemp = JSON.parse(JSON.stringify(d.tareas || []));
+      funcionesSustModalTemp = JSON.parse(JSON.stringify(obtenerFuncionesDeDocenteCliente(d)));
+
+      renderTareasModal();
+      configurarPanelFuncionesSustantivas(true, d);
+
+      document.getElementById('modalRegistro').classList.remove('hidden');
+      document.getElementById('modalRegistro').classList.add('flex');
+
+      if (enfocarFuncionSustantiva) {
+        setTimeout(() => {
+          const sec = document.getElementById('seccionFuncionesSustantivas');
+          sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('nuevaFSNombre').focus();
+        }, 120);
+      }
+    }
+
+    function abrirModalEditarLite(liteCorreo) {
+      const l = (appState.lites || []).find(x => x.liteCorreo === liteCorreo);
+      if (!l) return;
+      document.getElementById('modalTitulo').textContent = 'Asignar Tarea / Seguimiento a LITE';
+      document.getElementById('modalSubtitulo').textContent = `Área: ${l.area || 'N/A'} • Escuela: ${l.escuela || 'N/A'}`;
+      document.getElementById('rowCedulaEstado').classList.add('hidden');
+      document.getElementById('regId').value = l.id;
+      document.getElementById('regOrigen').value = 'LITE_CARD';
+      document.getElementById('regCC').value = '';
+      document.getElementById('regNombre').value = l.nombre;
+      document.getElementById('regNombre').readOnly = true;
+      document.getElementById('regNombre').classList.add('bg-slate-100');
+      document.getElementById('regCorreo').value = l.correo;
+      document.getElementById('regCorreo').readOnly = true;
+      document.getElementById('regEstado').value = l.estado;
+      document.getElementById('regPerfil').value = l.perfil;
+      document.getElementById('regObs').value = l.obs;
+      document.getElementById('btnEliminar').classList.add('hidden');
+      tareasModalTemp = JSON.parse(JSON.stringify(l.tareas || []));
+      funcionesSustModalTemp = [];
+      renderTareasModal();
+      configurarPanelFuncionesSustantivas(false, null);
+      document.getElementById('modalRegistro').classList.remove('hidden');
+      document.getElementById('modalRegistro').classList.add('flex');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalRegistro').classList.add('hidden');
+      document.getElementById('modalRegistro').classList.remove('flex');
+    }
+
+    function agregarTareaModal() {
+      const inp = document.getElementById('nuevaTareaInput');
+      const fechaInp = document.getElementById('nuevaTareaFecha');
+      const sel = document.getElementById('nuevaTareaEstado');
+      const enviarAlerta = document.getElementById('checkEnviarAlerta').checked;
+
+      if (!inp.value.trim()) return;
+      if (enviarAlerta && !fechaInp.value) {
+        alert('Selecciona una fecha límite para enviar la alerta por correo.');
+        fechaInp.focus();
+        return;
+      }
+
+      tareasModalTemp.push({
+        texto: inp.value.trim(),
+        fecha: fechaInp.value || '',
+        estado: sel.value,
+        enviarAlertaAhora: enviarAlerta
+      });
+
+      inp.value = '';
+      fechaInp.value = '';
+      renderTareasModal();
+    }
+
+    function eliminarTareaModal(idx) {
+      tareasModalTemp.splice(idx, 1);
+      renderTareasModal();
+    }
+
+    function renderTareasModal() {
+      const ul = document.getElementById('listaTareasModal');
+      ul.innerHTML = tareasModalTemp.map((t, idx) => `
+        <li class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200">
+          <div class="flex-1 min-w-0">
+            <div class="text-xs font-semibold text-slate-700 truncate">${t.texto}</div>
+            <div class="flex items-center gap-2 mt-0.5">
+              <input type="date" value="${t.fecha || ''}" onchange="tareasModalTemp[${idx}].fecha = this.value; tareasModalTemp[${idx}].recordatorio1DiaEnviado = false;" class="text-[11px] text-slate-500 border border-slate-200 rounded px-1.5 py-0.5">
+              ${t.enviarAlertaAhora ? '<span class="text-[10px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded font-medium"><i class="fa-solid fa-paper-plane"></i> Se notificará al guardar</span>' : ''}
+            </div>
+          </div>
+          <select onchange="tareasModalTemp[${idx}].estado = this.value; renderTareasModal();" 
+            class="pill-select text-[11px] font-bold px-2.5 py-0.5 rounded-full border cursor-pointer focus:outline-none ${getEstiloEstadoTarea(t.estado)}">
+            ${generarOptionsHTML(t.estado)}
+          </select>
+          <button type="button" onclick="eliminarTareaModal(${idx})" class="text-slate-400 hover:text-rose-600 px-1" title="Eliminar tarea">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </li>
+      `).join('');
+    }
+
+    function guardarFormulario(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnGuardar');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      const origen = document.getElementById('regOrigen').value;
+      const payload = {
+        id: document.getElementById('regId').value,
+        origen: origen,
+        liteCorreo: appState.loggedUser,
+        liteNombre: appState.userName,
+        cc: document.getElementById('regCC').value.trim(),
+        nombre: document.getElementById('regNombre').value.trim(),
+        correo: document.getElementById('regCorreo').value.trim(),
+        estado: document.getElementById('regEstado').value,
+        perfil: document.getElementById('regPerfil').value,
+        obs: document.getElementById('regObs').value.trim(),
+        tareas: tareasModalTemp
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          appState = res;
+          if (origen !== 'LITE_CARD') {
+            google.script.run
+              .withSuccessHandler(mapaFS => {
+                mapaFuncionesSustantivas = mapaFS || { porId: {}, porCorreo: {}, porCC: {} };
+                sincronizarFuncionesEnEstado();
+                actualizarKPIs();
+                renderizar();
+                cerrarModal();
+                btn.disabled = false;
+                btn.textContent = 'Guardar y Notificar';
+              })
+              .withFailureHandler(err => {
+                alert('Ficha guardada, pero hubo un error al guardar funciones sustantivas: ' + err.message);
+                sincronizarFuncionesEnEstado();
+                actualizarKPIs();
+                renderizar();
+                cerrarModal();
+                btn.disabled = false;
+                btn.textContent = 'Guardar y Notificar';
+              })
+              .guardarFuncionesSustantivasDocente(
+                payload,
+                funcionesSustModalTemp,
+                appState.loggedUser,
+                appState.userName,
+                document.getElementById('checkEnviarAlertaFS').checked
+              );
+          } else {
+            sincronizarFuncionesEnEstado();
+            actualizarKPIs();
+            renderizar();
+            cerrarModal();
+            btn.disabled = false;
+            btn.textContent = 'Guardar y Notificar';
+          }
+        })
+        .saveRegistro(payload, appState.loggedUser, appState.userName);
+    }
+
+    function eliminarActual() {
+      const id = document.getElementById('regId').value;
+      const d = (appState.docentes || []).find(x => x.id === id);
+      if (!d) return;
+      if (!confirm(`¿Seguro que deseas retirar a ${d.nombre} de tu lista?`)) return;
+
+      google.script.run
+        .withSuccessHandler(res => {
+          appState = res;
+          sincronizarFuncionesEnEstado();
+          actualizarKPIs();
+          renderizar();
+          cerrarModal();
+        })
+        .deleteDocente(d);
+    }
+
+    /**
+     * MODAL DE TAREA MASIVA ("AGREGAR TAREA A TODOS") CON CHECKLIST
+     */
+    let seleccionadosTareaTodos = new Set();
+
+    function getClaveDestinatarioMasivo(item) {
+      return appState.role === 'COORDINADOR' ? String(item.liteCorreo || '') : String(item.id || '');
+    }
+
+    function getListaBaseDestinatariosMasivos() {
+      if (appState.role === 'COORDINADOR') {
+        return appState.lites || [];
+      }
+      const alcance = document.querySelector('input[name="alcanceDocs"]:checked')?.value || 'ACTIVOS';
+      const docs = appState.docentes || [];
+      return alcance === 'ACTIVOS' ? docs.filter(d => d.activo) : docs;
+    }
+
+    function abrirModalTareaTodos() {
+      document.getElementById('tareaTodosTexto').value = '';
+      document.getElementById('tareaTodosFecha').value = '';
+      document.getElementById('tareaTodosEstado').value = 'No';
+      document.getElementById('filtroChecklistTodos').value = '';
+      document.getElementById('checkAlertaTareaTodos').checked = true;
+      document.getElementById('lblMiCorreoConfirm').textContent = appState.loggedUser || '';
+
+      if (appState.role === 'COORDINADOR') {
+        const totalLites = (appState.lites || []).length;
+        document.getElementById('subtituloTareaTodos').textContent = `Coordinación Académica: ${appState.userName}`;
+        document.getElementById('boxAlcanceLite').classList.add('hidden');
+        document.getElementById('boxAlcanceCoord').classList.remove('hidden');
+        document.getElementById('lblCountLites').textContent = totalLites;
+      } else {
+        const todosDocs = appState.docentes || [];
+        const activosDocs = todosDocs.filter(d => d.activo);
+        document.getElementById('subtituloTareaTodos').textContent = `LITE responsable: ${appState.userName}`;
+        document.getElementById('boxAlcanceCoord').classList.add('hidden');
+        document.getElementById('boxAlcanceLite').classList.remove('hidden');
+        document.getElementById('lblCountActivos').textContent = activosDocs.length;
+        document.getElementById('lblCountTodos').textContent = todosDocs.length;
+        document.querySelector('input[name="alcanceDocs"][value="ACTIVOS"]').checked = true;
+      }
+
+      cargarChecklistTareaTodos(true);
+      document.getElementById('modalTareaTodos').classList.remove('hidden');
+      document.getElementById('modalTareaTodos').classList.add('flex');
+    }
+
+    function cerrarModalTareaTodos() {
+      document.getElementById('modalTareaTodos').classList.add('hidden');
+      document.getElementById('modalTareaTodos').classList.remove('flex');
+    }
+
+    function cargarChecklistTareaTodos(reiniciarSeleccion) {
+      const base = getListaBaseDestinatariosMasivos();
+      if (reiniciarSeleccion) {
+        seleccionadosTareaTodos = new Set(base.map(getClaveDestinatarioMasivo));
+      }
+      renderizarChecklistTareaTodos();
+    }
+
+    function renderizarChecklistTareaTodos() {
+      const base = getListaBaseDestinatariosMasivos();
+      const filtro = (document.getElementById('filtroChecklistTodos').value || '').trim().toLowerCase();
+      const contenedor = document.getElementById('listaChecklistTodos');
+
+      const visibles = base.filter(item => {
+        if (!filtro) return true;
+        return `${item.nombre || ''} ${item.correo || ''} ${item.cc || ''} ${item.area || ''}`.toLowerCase().includes(filtro);
+      });
+
+      if (visibles.length === 0) {
+        contenedor.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">No se encontraron personas con ese filtro.</div>';
+        actualizarContadorTareaTodos();
+        return;
+      }
+
+      contenedor.innerHTML = visibles.map(item => {
+        const clave = getClaveDestinatarioMasivo(item);
+        const claveEsc = escaparTexto(clave);
+        const checked = seleccionadosTareaTodos.has(clave) ? 'checked' : '';
+        const estadoBadge = (appState.role !== 'COORDINADOR' && !item.activo)
+          ? `<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-semibold shrink-0">${item.estadoColAE || 'Inactivo'}</span>`
+          : '';
+
+        return `
+          <label class="flex items-center justify-between gap-2.5 px-3 py-2 hover:bg-emerald-50/50 cursor-pointer text-xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" ${checked} onchange="toggleDestinatarioMasivo('${claveEsc}', this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500 shrink-0">
+              <div class="min-w-0">
+                <div class="font-semibold text-slate-800 truncate">${item.nombre}</div>
+                <div class="text-[10px] text-slate-400 truncate">${item.correo || 'Sin correo registrado'}</div>
+              </div>
+            </div>
+            ${estadoBadge}
+          </label>
+        `;
+      }).join('');
+
+      actualizarContadorTareaTodos();
+    }
+
+    function toggleDestinatarioMasivo(clave, marcado) {
+      if (marcado) seleccionadosTareaTodos.add(clave);
+      else seleccionadosTareaTodos.delete(clave);
+      actualizarContadorTareaTodos();
+    }
+
+    function seleccionarTodosChecklist(marcar) {
+      const base = getListaBaseDestinatariosMasivos();
+      const filtro = (document.getElementById('filtroChecklistTodos').value || '').trim().toLowerCase();
+
+      base.forEach(item => {
+        const coincide = !filtro || `${item.nombre || ''} ${item.correo || ''} ${item.cc || ''} ${item.area || ''}`.toLowerCase().includes(filtro);
+        if (!coincide) return;
+        const clave = getClaveDestinatarioMasivo(item);
+        if (marcar) seleccionadosTareaTodos.add(clave);
+        else seleccionadosTareaTodos.delete(clave);
+      });
+
+      renderizarChecklistTareaTodos();
+    }
+
+    function obtenerDestinatariosMasivos() {
+      return getListaBaseDestinatariosMasivos().filter(item =>
+        seleccionadosTareaTodos.has(getClaveDestinatarioMasivo(item))
+      );
+    }
+
+    function actualizarContadorTareaTodos() {
+      const base = getListaBaseDestinatariosMasivos();
+      const seleccionados = obtenerDestinatariosMasivos();
+      const etiqueta = appState.role === 'COORDINADOR' ? 'LITEs' : 'docentes';
+
+      document.getElementById('contadorChecklistTodos').textContent = `${seleccionados.length}/${base.length}`;
+      const resumen = document.getElementById('resumenEnvioMasivo');
+      if (seleccionados.length === 0) {
+        resumen.className = 'text-xs font-semibold text-rose-600';
+        resumen.textContent = 'Selecciona al menos 1 destinatario';
+      } else {
+        resumen.className = 'text-xs font-semibold text-emerald-700';
+        resumen.textContent = `Se asignará a ${seleccionados.length} de ${base.length} ${etiqueta}`;
+      }
+    }
+
+    function guardarTareaATodos(e) {
+      e.preventDefault();
+      const textoTarea = document.getElementById('tareaTodosTexto').value.trim();
+      const fechaTarea = document.getElementById('tareaTodosFecha').value;
+      const estadoTarea = document.getElementById('tareaTodosEstado').value;
+      const enviarAlerta = document.getElementById('checkAlertaTareaTodos').checked;
+
+      if (!textoTarea) return;
+      if (enviarAlerta && !fechaTarea) {
+        alert('Selecciona una fecha límite para enviar las alertas por correo y programar el recordatorio.');
+        document.getElementById('tareaTodosFecha').focus();
+        return;
+      }
+
+      const destinatarios = obtenerDestinatariosMasivos();
+      if (destinatarios.length === 0) {
+        alert('Debes marcar al menos un destinatario en el checklist.');
+        return;
+      }
+
+      const etiquetaGrupo = appState.role === 'COORDINADOR' ? 'LITEs a cargo' : 'docentes';
+      if (!confirm(`¿Confirmas asignar la tarea "${textoTarea}" a los ${destinatarios.length} ${etiquetaGrupo} seleccionados?`)) {
+        return;
+      }
+
+      const btn = document.getElementById('btnGuardarTareaTodos');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Asignando...';
+
+      const esCoord = appState.role === 'COORDINADOR';
+
+      const listaPayloads = destinatarios.map(item => {
+        const tareasActualizadas = JSON.parse(JSON.stringify(item.tareas || []));
+        tareasActualizadas.push({
+          texto: textoTarea,
+          fecha: fechaTarea || '',
+          estado: estadoTarea,
+          enviarAlertaAhora: enviarAlerta
+        });
+
+        return {
+          id: item.id,
+          origen: esCoord ? 'LITE_CARD' : item.origen,
+          liteCorreo: appState.loggedUser,
+          liteNombre: appState.userName,
+          cc: esCoord ? '' : (item.cc || ''),
+          nombre: item.nombre,
+          correo: item.correo || '',
+          estado: item.estado,
+          perfil: item.perfil,
+          obs: item.obs || '',
+          tareas: tareasActualizadas
+        };
+      });
+
+      const infoResumen = {
+        loggedUser: appState.loggedUser,
+        userName: appState.userName,
+        textoTarea: textoTarea,
+        fecha: formatearFechaCorta(fechaTarea),
+        enviarAlerta: enviarAlerta,
+        etiquetaGrupo: etiquetaGrupo
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          appState = res;
+          sincronizarFuncionesEnEstado();
+          actualizarKPIs();
+          renderizar();
+          cerrarModalTareaTodos();
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Asignar a Seleccionados';
+          alert(`¡Listo! Asignaste la tarea "${textoTarea}" a ${listaPayloads.length} ${etiquetaGrupo}.`);
+        })
+        .withFailureHandler(err => {
+          alert('Error al asignar tarea masiva: ' + err.message);
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Asignar a Seleccionados';
+        })
+        .asignarTareaATodos(listaPayloads, infoResumen);
+    }
+
+    /**
+     * MODAL DE CARGA ACADÉMICA (Incluye Preparación, Tutoría Virtual y Funciones Sustantivas)
+     */
+    function abrirModalCarga(nombreDocente, correoDocente, ccDocente) {
+      document.getElementById('cargaModalNombre').textContent = nombreDocente || 'Carga Académica';
+      document.getElementById('cargaModalCorreo').textContent = `${correoDocente || 'Sin correo'}${ccDocente ? ' • CC: ' + ccDocente : ''}`;
+
+      const body = document.getElementById('cargaModalBody');
+      body.innerHTML = `
+        <div class="text-center py-10 text-slate-500 text-sm">
+          <i class="fa-solid fa-circle-notch fa-spin text-2xl text-indigo-600 mb-2"></i>
+          <p>Consultando Plan de Trabajo, Carga Académica y Funciones Sustantivas...</p>
+        </div>
+      `;
+
+      document.getElementById('modalCargaAcademica').classList.remove('hidden');
+      document.getElementById('modalCargaAcademica').classList.add('flex');
+
+      google.script.run
+        .withSuccessHandler(function(c) {
+          const tieneAsignaturas = c && c.asignaturas && c.asignaturas.length > 0;
+          const tieneFS = c && c.funcionesSustantivas && c.funcionesSustantivas.length > 0;
+
+          if (!tieneAsignaturas && !tieneFS) {
+            body.innerHTML = `
+              <div class="bg-white border border-slate-200 rounded-xl p-6 text-center text-slate-500 text-sm">
+                <i class="fa-regular fa-folder-open text-2xl text-slate-400 mb-2"></i>
+                <p>No se encontraron asignaturas ni funciones sustantivas registradas para <b>${correoDocente || nombreDocente}</b>.</p>
+                ${(c && (c.modalidadDocente || c.claseNomina)) ? `
+                  <div class="mt-3 flex flex-wrap justify-center gap-2 text-xs">
+                    ${c.modalidadDocente ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">Modalidad: ${c.modalidadDocente}</span>` : ''}
+                    ${c.claseNomina ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">${c.claseNomina} (Máx. ${c.limiteHoras} h)</span>` : ''}
+                  </div>` : ''}
+              </div>
+            `;
+            return;
+          }
+
+          const pctCarga = Math.min(100, Math.round((c.totalHoras / c.limiteHoras) * 100));
+          const alertaEstilo = c.sobrecargado
+            ? 'bg-rose-50 border-rose-300 text-rose-950'
+            : 'bg-emerald-50 border-emerald-300 text-emerald-950';
+          const badgeEstado = c.sobrecargado
+            ? '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-600 text-white uppercase tracking-wide shadow-sm"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Sobrecargado</span>'
+            : '<span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white uppercase tracking-wide shadow-sm"><i class="fa-solid fa-circle-check mr-1"></i> Estable</span>';
+          const barraColor = c.sobrecargado ? 'bg-rose-600' : 'bg-emerald-600';
+          const excesoHoras = Math.round(Math.abs(c.horasDisponibles) * 100) / 100;
+
+          const badgeModalidadDoc = c.modalidadDocente
+            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${c.modalidadDocente.toUpperCase() === 'VIRTUAL' ? 'bg-teal-100 text-teal-800 border border-teal-200' : 'bg-sky-100 text-sky-800 border border-sky-200'}"><i class="fa-solid fa-chalkboard-user mr-1"></i> Docente ${c.modalidadDocente}</span>`
+            : '';
+          const badgeNominaDoc = c.claseNomina
+            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${c.esMedioTiempo ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-indigo-100 text-indigo-800 border border-indigo-200'}"><i class="fa-solid fa-clock mr-1"></i> ${c.claseNomina} (Tope ${c.limiteHoras}h)</span>`
+            : '';
+
+          const horasAdicionales = Math.round((c.horasPreparacion + c.horasTutoria) * 100) / 100;
+
+          const bloqueFS = tieneFS ? `
+            <div class="bg-purple-50/70 rounded-xl border border-purple-200 p-4 mb-5 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-bold text-purple-950 uppercase">
+                  <i class="fa-solid fa-briefcase-clock text-purple-600 mr-1"></i> Funciones Sustantivas Asignadas
+                </h3>
+                <span class="text-xs font-extrabold bg-purple-600 text-white px-2.5 py-0.5 rounded-full">+${c.horasFuncionesSustantivas} h/sem</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${c.funcionesSustantivas.map(fn => `
+                  <div class="bg-white px-3 py-2 rounded-lg border border-purple-200 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div class="font-bold text-slate-800">${fn.nombre}</div>
+                      <div class="text-[11px] text-slate-500">
+                        ${(fn.fechaInicio || fn.fechaFin)
+                          ? `<i class="fa-regular fa-calendar mr-1"></i> ${formatearFechaCorta(fn.fechaInicio) || 'Inicio'} → ${formatearFechaCorta(fn.fechaFin) || 'Fin'}`
+                          : 'Sin rango de fechas definido'}
+                      </div>
+                    </div>
+                    <span class="font-extrabold text-purple-800 bg-purple-100 px-2.5 py-1 rounded-lg">+${fn.horas} h</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : '';
+
+          body.innerHTML = `
+            ${(badgeModalidadDoc || badgeNominaDoc) ? `
+              <div class="flex flex-wrap items-center gap-2 mb-3">
+                ${badgeModalidadDoc}
+                ${badgeNominaDoc}
+              </div>
+            ` : ''}
+
+            <div class="rounded-xl border ${alertaEstilo} p-4 mb-4 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    ${badgeEstado}
+                    <span class="text-lg font-extrabold">${c.totalHoras} h <span class="text-xs font-normal opacity-75">/ ${c.limiteHoras} h semanales</span></span>
+                  </div>
+                  <p class="text-xs mt-1.5">
+                    ${c.horasDisponibles < 0
+                      ? `<span class="font-bold text-rose-700"><i class="fa-solid fa-ban mr-1"></i> No tiene horas disponibles</span> <span class="opacity-80">(excede el tope por ${excesoHoras} h).</span>`
+                      : `<b>Horas disponibles:</b> <span class="font-extrabold text-emerald-700">${c.textoHorasDisponibles}</span> <span class="opacity-75">(${c.limiteHoras} h − ${c.totalHoras} h)</span>`
+                    }
+                  </p>
+                </div>
+                <div class="text-right text-[11px] bg-white/75 px-3 py-2 rounded-lg border border-black/5 space-y-0.5">
+                  <div><b>Presencial:</b> ${c.horasPresenciales} h (${c.totalCreditosPresenciales} créd.)</div>
+                  <div><b>Virtual 2 créd.:</b> ${c.horasVirtuales2Cred} h <span class="opacity-70">(2 × ${c.estudiantesVirtuales2Cred} / ${c.divisorVirtual || 50})</span></div>
+                  <div><b>Virtual 3 créd.:</b> ${c.horasVirtuales3Cred} h <span class="opacity-70">(3 × ${c.estudiantesVirtuales3Cred} / ${c.divisorVirtual || 50})</span></div>
+                  ${c.horasVirtualesOtrosCred > 0 ? `<div><b>Virtual otros créd.:</b> ${c.horasVirtualesOtrosCred} h</div>` : ''}
+                  <div class="pt-0.5 border-t border-black/10"><b>Preparación clase:</b> +${c.horasPreparacion} h <span class="opacity-70">(${c.motivoPreparacion || (c.esMedioTiempo ? 'Medio Tiempo' : 'Tiempo Completo')})</span></div>
+                  <div><b>Tutoría virtual:</b> +${c.horasTutoria} h <span class="opacity-70">(${c.gruposVirtuales > 0 ? 'con curso virtual' : 'sin curso virtual'})</span></div>
+                  <div class="text-purple-800"><b>Funciones sustantivas:</b> +${c.horasFuncionesSustantivas} h</div>
+                </div>
+              </div>
+              <div class="w-full bg-black/10 h-2 rounded-full overflow-hidden mt-3">
+                <div class="${barraColor} h-full transition-all" style="width: ${pctCarga}%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-5">
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-[11px] font-semibold text-slate-400 uppercase">Grupos y Dependencia</div>
+                <div class="text-xl font-bold text-slate-800 mt-0.5">${c.totalGrupos} <span class="text-xs font-normal text-slate-500">(${c.gruposPresenciales} pres. · ${c.gruposVirtuales} virt.)</span></div>
+                <div class="text-[11px] font-semibold text-amber-700 mt-0.5 truncate" title="${c.dependencia || 'N/A'}">${c.dependencia || 'Sin dependencia'}</div>
+              </div>
+
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-[11px] font-semibold text-indigo-600 uppercase">Horas Presenciales</div>
+                <div class="text-xl font-bold text-indigo-700 mt-0.5">${c.horasPresenciales} h</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${c.totalCreditosPresenciales} créditos (1:1)</div>
+              </div>
+
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-[11px] font-semibold text-violet-600 uppercase">Horas Virtuales</div>
+                <div class="text-xl font-bold text-violet-700 mt-0.5">${c.totalHorasVirtuales} h</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${c.totalInscritosVirtuales} est. virtuales</div>
+              </div>
+
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-[11px] font-semibold text-purple-600 uppercase">Func. Sust. / Prep.</div>
+                <div class="text-xl font-bold text-purple-700 mt-0.5">+${Math.round((c.horasFuncionesSustantivas + horasAdicionales) * 100) / 100} h</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${c.horasFuncionesSustantivas}h sust. + ${horasAdicionales}h prep/tut.</div>
+              </div>
+
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                <div class="text-[11px] font-semibold ${c.sobrecargado ? 'text-rose-600' : 'text-slate-700'} uppercase">Total Horas</div>
+                <div class="text-xl font-bold ${c.sobrecargado ? 'text-rose-700' : 'text-slate-900'} mt-0.5">${c.totalHoras} h</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${c.estadoCarga} (Máx. ${c.limiteHoras}h)</div>
+              </div>
+
+              <div class="bg-white p-3.5 rounded-xl border ${c.horasDisponibles < 0 ? 'border-rose-200 bg-rose-50/40' : 'border-emerald-200 bg-emerald-50/40'} shadow-sm">
+                <div class="text-[11px] font-semibold ${c.horasDisponibles < 0 ? 'text-rose-600' : 'text-emerald-600'} uppercase">Horas Disponibles</div>
+                <div class="${c.horasDisponibles < 0 ? 'text-sm font-extrabold text-rose-700 mt-1' : 'text-xl font-bold text-emerald-700 mt-0.5'}">
+                  ${c.textoHorasDisponibles}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${c.limiteHoras}h − ${c.totalHoras}h</div>
+              </div>
+            </div>
+
+            ${bloqueFS}
+
+            ${tieneAsignaturas ? `
+              <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-sm">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                      <th class="py-2.5 px-3 font-semibold">Periodo</th>
+                      <th class="py-2.5 px-3 font-semibold">Modalidad / Día</th>
+                      <th class="py-2.5 px-3 font-semibold">Código</th>
+                      <th class="py-2.5 px-3 font-semibold">Asignatura</th>
+                      <th class="py-2.5 px-3 font-semibold">Grupo</th>
+                      <th class="py-2.5 px-3 font-semibold">Créd.</th>
+                      <th class="py-2.5 px-3 font-semibold">Inscritos</th>
+                      <th class="py-2.5 px-3 font-semibold">Horas</th>
+                      <th class="py-2.5 px-3 font-semibold">Sede</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${c.asignaturas.map(a => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 font-mono text-slate-500">${a.periodo || '-'}</td>
+                        <td class="py-2.5 px-3">
+                          ${a.esPresencial
+                            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Presencial · ${a.dia}</span>`
+                            : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Virtual</span>`
+                          }
+                        </td>
+                        <td class="py-2.5 px-3 font-mono font-bold text-slate-700">${a.codigo}</td>
+                        <td class="py-2.5 px-3 font-medium text-slate-800">${a.materia}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${a.grupo} <span class="text-slate-400">(${a.idGrupo})</span></td>
+                        <td class="py-2.5 px-3 ${a.esPresencial ? 'font-bold text-indigo-700' : 'text-slate-500'}">
+                          ${a.creditos}
+                        </td>
+                        <td class="py-2.5 px-3 ${!a.esPresencial ? 'font-bold text-emerald-700' : 'text-slate-400'}">
+                          ${a.inscritos} / ${a.capacidad}
+                        </td>
+                        <td class="py-2.5 px-3 font-bold text-slate-800">
+                          ${a.horas} h
+                        </td>
+                        <td class="py-2.5 px-3 text-slate-600">${a.sede || '-'}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : ''}
+          `;
+        })
+        .withFailureHandler(function(err) {
+          body.innerHTML = `
+            <div class="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-4 text-sm">
+              <i class="fa-solid fa-circle-exclamation mr-1"></i> Error al consultar la carga académica: ${err.message}
+            </div>
+          `;
+        })
+        .obtenerCargaPorCorreo(correoDocente, ccDocente);
+    }
+
+    function cerrarModalCarga() {
+      document.getElementById('modalCargaAcademica').classList.add('hidden');
+      document.getElementById('modalCargaAcademica').classList.remove('flex');
+    }
+  </script>
+</body>
+</html>
